@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "witty-decoder-vtpdm",
+    "production": "witty-decoder-vtpdm"
+  }
+}

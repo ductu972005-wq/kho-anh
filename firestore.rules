@@ -1,0 +1,221 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection albums (ID: auto-generated) -> fields:
+//   ownerId: string (required, immutable, 1..128),
+//   name: string (required, 1..60),
+//   color: string (required, 7-char hex #RRGGBB),
+//   createdAt: timestamp (required, immutable, == request.time on create),
+//   updatedAt: timestamp (required, == request.time on create/update)
+// - Collection photos (ID: auto-generated) -> fields:
+//   ownerId: string (required, immutable, 1..128),
+//   title: string (required, 0..120),
+//   caption: string (required, 0..500),
+//   albumId: string (required, 0..128, '' or owned album ID),
+//   isFavorite: bool (required),
+//   imageData: string (required, immutable, 32..700000, jpeg/webp/png base64 data URL),
+//   thumbData: string (required, immutable, 32..120000, jpeg/webp/png base64 data URL),
+//   width: int (required, immutable, 1..10000),
+//   height: int (required, immutable, 1..10000),
+//   originalSize: int (required, immutable, 0..104857600),
+//   compressedSize: int (required, immutable, 1..750000),
+//   fileName: string (required, immutable, 1..180),
+//   takenAt: int (required, immutable, >= 0),
+//   createdAt: timestamp (required, immutable, == request.time on create),
+//   updatedAt: timestamp (required, == request.time on create/update)
+//
+// Access Matrix:
+// - Collection albums -> get, list: owner only (resource.data.ownerId == request.auth.uid);
+//   create: signed-in user setting ownerId == request.auth.uid with valid schema;
+//   update: owner only -> mutable fields [name, color, updatedAt];
+//   delete: owner only
+// - Collection photos -> get, list: owner only (resource.data.ownerId == request.auth.uid);
+//   create: signed-in user setting ownerId == request.auth.uid with valid schema and owned albumId;
+//   update: owner only -> mutable fields [title, caption, albumId, isFavorite, updatedAt];
+//   delete: owner only
+// - All other paths -> denied by default
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidHexColor(color) {
+      return color is string
+        && color.size() == 7
+        && color.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidImageDataUrl(value, maxSize) {
+      return value is string
+        && value.size() >= 32
+        && value.size() <= maxSize
+        && (
+          value[0:23] == 'data:image/jpeg;base64,'
+          || value[0:23] == 'data:image/webp;base64,'
+          || value[0:22] == 'data:image/png;base64,'
+        );
+    }
+
+    function isValidOwnedAlbumRef(albumId) {
+      return albumId == ''
+        || (
+          exists(/databases/$(database)/documents/albums/$(albumId))
+          && get(/databases/$(database)/documents/albums/$(albumId)).data.ownerId == request.auth.uid
+        );
+    }
+
+    function isValidAlbum(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'color', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'color', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 60
+        && isValidHexColor(data.color)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPhoto(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'caption',
+          'albumId',
+          'isFavorite',
+          'imageData',
+          'thumbData',
+          'width',
+          'height',
+          'originalSize',
+          'compressedSize',
+          'fileName',
+          'takenAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'caption',
+          'albumId',
+          'isFavorite',
+          'imageData',
+          'thumbData',
+          'width',
+          'height',
+          'originalSize',
+          'compressedSize',
+          'fileName',
+          'takenAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.title is string
+        && data.title.size() <= 120
+        && data.caption is string
+        && data.caption.size() <= 500
+        && data.albumId is string
+        && data.albumId.size() <= 128
+        && data.isFavorite is bool
+        && isValidImageDataUrl(data.imageData, 700000)
+        && isValidImageDataUrl(data.thumbData, 120000)
+        && data.width is int
+        && data.width >= 1
+        && data.width <= 10000
+        && data.height is int
+        && data.height >= 1
+        && data.height <= 10000
+        && data.originalSize is int
+        && data.originalSize >= 0
+        && data.originalSize <= 104857600
+        && data.compressedSize is int
+        && data.compressedSize >= 1
+        && data.compressedSize <= 750000
+        && data.fileName is string
+        && data.fileName.size() >= 1
+        && data.fileName.size() <= 180
+        && data.takenAt is int
+        && data.takenAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /albums/{albumId} {
+      allow get, list: if isDocOwner();
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidAlbum(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isDocOwner()
+        && isValidAlbum(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'color', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isDocOwner();
+    }
+
+    match /photos/{photoId} {
+      allow get, list: if isDocOwner();
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidPhoto(request.resource.data)
+        && isValidOwnedAlbumRef(request.resource.data.albumId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isDocOwner()
+        && isValidPhoto(request.resource.data)
+        && areImmutableFieldsUnchanged([
+          'ownerId',
+          'imageData',
+          'thumbData',
+          'width',
+          'height',
+          'originalSize',
+          'compressedSize',
+          'fileName',
+          'takenAt',
+          'createdAt'
+        ])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title',
+          'caption',
+          'albumId',
+          'isFavorite',
+          'updatedAt'
+        ])
+        && (
+          request.resource.data.albumId == resource.data.albumId
+          || isValidOwnedAlbumRef(request.resource.data.albumId)
+        )
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isDocOwner();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

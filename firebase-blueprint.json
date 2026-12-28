@@ -1,0 +1,139 @@
+{
+  "entities": {
+    "Album": {
+      "title": "Album",
+      "description": "Personal photo album created by a user to organize phone photos",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID who owns the album",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the album",
+          "maxLength": 60
+        },
+        "color": {
+          "type": "string",
+          "description": "Hex accent color for the album badge",
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when the album was created"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when the album was last updated"
+        }
+      },
+      "required": ["ownerId", "name", "color", "createdAt", "updatedAt"]
+    },
+    "Photo": {
+      "title": "Photo",
+      "description": "Phone photo optimized and stored privately for a signed-in user",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID who owns the photo",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "description": "User-defined photo title",
+          "maxLength": 120
+        },
+        "caption": {
+          "type": "string",
+          "description": "Optional note or memory attached to the photo",
+          "maxLength": 500
+        },
+        "albumId": {
+          "type": "string",
+          "description": "Optional album document ID or empty string if uncategorized",
+          "maxLength": 128
+        },
+        "isFavorite": {
+          "type": "boolean",
+          "description": "Whether the photo is starred as a favorite"
+        },
+        "imageData": {
+          "type": "string",
+          "description": "Compressed base64 data URL of the full photo",
+          "maxLength": 700000,
+          "pattern": "^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$"
+        },
+        "thumbData": {
+          "type": "string",
+          "description": "Compressed base64 data URL of the grid thumbnail",
+          "maxLength": 120000,
+          "pattern": "^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$"
+        },
+        "width": {
+          "type": "integer",
+          "description": "Width in pixels of the stored photo"
+        },
+        "height": {
+          "type": "integer",
+          "description": "Height in pixels of the stored photo"
+        },
+        "originalSize": {
+          "type": "integer",
+          "description": "Original file size in bytes before optimization"
+        },
+        "compressedSize": {
+          "type": "integer",
+          "description": "Optimized payload size in bytes"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original filename from the phone",
+          "maxLength": 180
+        },
+        "takenAt": {
+          "type": "integer",
+          "description": "Photo capture timestamp in Unix milliseconds"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when saved"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when last updated"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "caption",
+        "albumId",
+        "isFavorite",
+        "imageData",
+        "thumbData",
+        "width",
+        "height",
+        "originalSize",
+        "compressedSize",
+        "fileName",
+        "takenAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/albums/{albumId}": {
+      "schema": "Album",
+      "description": "Private user photo albums"
+    },
+    "/photos/{photoId}": {
+      "schema": "Photo",
+      "description": "Private user phone photos"
+    }
+  }
+}

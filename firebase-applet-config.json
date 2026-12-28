@@ -1,0 +1,11 @@
+{
+  "apiKey": "AIzaSyDiGKL0V-QTNd4AsE9EVZEKvvBAUdkY6y8",
+  "appId": "1:155737221790:web:e1a35b6ec940a9f256a98f",
+  "authDomain": "witty-decoder-vtpdm.firebaseapp.com",
+  "messagingSenderId": "155737221790",
+  "projectId": "witty-decoder-vtpdm",
+  "projectNumber": "155737221790",
+  "storageBucket": "witty-decoder-vtpdm.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "snapvault-db"
+}
